@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campus Wayfinder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="masthead">
+    <h1>ITM SLS Campus Wayfinder</h1>
+    <p class="clock" id="clock"></p>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+
+      <form id="route-form" class="card">
+        <label for="from">From</label>
+        <select id="from"></select>
+
+        <div id="stops"></div>
+        <button type="button" id="add-stop" class="ghost small">Add stop</button>
+
+        <label for="to">To</label>
+        <select id="to"></select>
+
+        <div class="row">
+          <label class="check">
+            <input type="checkbox" id="avoid-stairs">
+            Avoid stairs
+          </label>
+          <button type="button" id="swap" class="ghost">Swap</button>
+        </div>
+
+        <label for="speed">Walking speed <span id="speed-label" class="muted">80 m/min</span></label>
+        <input type="range" id="speed" min="40" max="120" step="5" value="80">
+
+        <button type="submit" class="primary">Find route</button>
+      </form>
+
+      <section class="card" id="result" aria-live="polite">
+        <p class="muted">Pick a start and destination, or click a building on the map.</p>
+      </section>
+
+      <section class="card" id="details" aria-live="polite"></section>
+
+      <section class="card" id="directory-card">
+        <h2>Buildings</h2>
+        <div id="type-filters" class="chips" role="group" aria-label="Filter by type"></div>
+        <input type="search" id="search" placeholder="Search buildings" aria-label="Search buildings">
+        <ul id="directory"></ul>
+      </section>
+
+    </aside>
+
+    <section class="map-wrap" aria-label="Campus map">
+      <svg id="map" viewBox="0 0 800 520" role="img" aria-label="Campus map"></svg>
+      <p class="legend">
+        <span class="sw start"></span> Start
+        <span class="sw end"></span> Destination
+        <span class="sw stairs"></span> Stairs
+      </p>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+  <script src="buildings.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
