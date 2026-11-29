@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Campus Wayfinder</title>
+  <title>ITM SLS Baroda University - Campus Wayfinder</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -12,8 +12,9 @@
 <body>
 
   <header class="masthead">
-    <h1>ITM SLS Campus Wayfinder</h1>
+    <h1>ITM SLS Baroda University</h1>
     <p class="clock" id="clock"></p>
+    <button type="button" id="theme" class="ghost small">Dark mode</button>
   </header>
 
   <main class="layout">
@@ -37,6 +38,8 @@
           <button type="button" id="swap" class="ghost">Swap</button>
         </div>
 
+        <label class="check"><input type="checkbox" id="step-only"> Show step-free buildings only</label>
+
         <label for="speed">Walking speed <span id="speed-label" class="muted">80 m/min</span></label>
         <input type="range" id="speed" min="40" max="120" step="5" value="80">
 
@@ -47,10 +50,16 @@
         <p class="muted">Pick a start and destination, or click a building on the map.</p>
       </section>
 
+      <section class="card" id="recent-card">
+        <h2>Recent routes</h2>
+        <ul id="recent" class="bullets"></ul>
+      </section>
+
       <section class="card" id="details" aria-live="polite"></section>
 
       <section class="card" id="directory-card">
         <h2>Buildings</h2>
+        <div id="favs" class="chips"></div>
         <div id="type-filters" class="chips" role="group" aria-label="Filter by type"></div>
         <input type="search" id="search" placeholder="Search buildings" aria-label="Search buildings">
         <ul id="directory"></ul>
