@@ -271,14 +271,19 @@ button {
   position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: flex-start;
   padding: 20px;
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
 }
 
 #map {
+  display: block;
   width: 100%;
   height: auto;
-  max-height: 100%;
+  aspect-ratio: 800 / 520;
+  min-height: 300px;
   background: var(--map-bg);
   border: 2px solid #CDEBE5;
   border-radius: 12px;
@@ -498,3 +503,39 @@ input[type="range"] {
   .panel { border: none; overflow: visible; background: #fff; }
   .card { border: none; box-shadow: none; }
 }
+
+/* Added features: status dots, walker, favourites, recent, compare, dark mode */
+.dot { stroke: #FFFFFF; stroke-width: 1.5; }
+.dot.open { fill: #059669; }
+.dot.closed { fill: #DC2626; }
+
+.walker { fill: var(--orange); stroke: #FFFFFF; stroke-width: 2; }
+
+.fav-chip { background: #FFF7D6; border-color: var(--sun); color: var(--ink); }
+.fav-toggle { margin: 6px 0 4px; }
+
+.recent-item { margin: 3px 0; text-align: left; }
+
+.compare { margin: 8px 0 0; font-size: 13px; }
+
+#theme { margin-left: auto; }
+
+body.dark {
+  --bg: #0F172A;
+  --card: #1E293B;
+  --ink: #E2E8F0;
+  --muted: #94A3B8;
+  --line: #334155;
+  --map-bg: #14302D;
+  --path: #3E6B65;
+  background: var(--bg);
+}
+
+body.dark .panel { background: #172238; }
+body.dark .masthead { background: linear-gradient(90deg, #0B4F49, #0F766E); }
+body.dark select,
+body.dark input[type="search"] { background: #0F172A; color: var(--ink); border-color: #334155; }
+body.dark .ghost,
+body.dark .chip { background: #1E293B; }
+body.dark .dir-item:hover { background: #24344F; }
+body.dark #map { border-color: #1F4A45; }
