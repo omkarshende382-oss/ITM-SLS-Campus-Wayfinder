@@ -7,6 +7,8 @@ $(function () {
   const MAX_STOPS = 4;
   let activeType = "all";
   let lastRouteText = "";
+  const RECENT_KEY = "campusRecentRoutes";
+  const FAV_KEY = "campusFavourites";
 
   validateCampus();
 
@@ -100,6 +102,122 @@ $(function () {
     });
   }
 
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* storage unavailable */ }
+  }
+
+  function load(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (err) { return fallback; }
+  }
+
+  function arrivalTime(minutes) {
+    const t = new Date(Date.now() + minutes * 60000);
+    return pad(t.getHours()) + ":" + pad(t.getMinutes());
+  }
+
+  function isSaved(id) { return load(FAV_KEY, []).indexOf(id) !== -1; }
+
+  function toggleFavourite(id) {
+    let favs = load(FAV_KEY, []);
+    favs = favs.indexOf(id) === -1 ? favs.concat([id]) : favs.filter(function (f) { return f !== id; });
+    store(FAV_KEY, favs);
+    renderFavourites();
+    renderDetails(id);
+  }
+
+  function renderFavourites() {
+    const $f = $("#favs").empty();
+    load(FAV_KEY, []).forEach(function (id) {
+      if (!BUILDINGS[id]) return;
+      $f.append($("<button type='button' class='chip fav-chip'></button>").attr("data-id", id).text("★ " + BUILDINGS[id].name));
+    });
+  }
+
+  function renderRecent() {
+    const $r = $("#recent").empty();
+    const list = load(RECENT_KEY, []);
+    if (list.length === 0) {
+      $r.append("<li class='muted'>No routes yet</li>");
+      return;
+    }
+    list.forEach(function (r, i) {
+      const names = r.places.map(function (id) { return BUILDINGS[id] ? BUILDINGS[id].name : id; });
+      $r.append($("<li></li>").append(
+        $("<button type='button' class='ghost small recent-item'></button>").attr("data-idx", i).text(names.join(" > "))
+      ));
+    });
+  }
+
+  function saveRecent(places, avoid) {
+    const list = load(RECENT_KEY, []).filter(function (r) {
+      return r.places.join() !== places.join() || r.avoid !== avoid;
+    });
+    list.unshift({ places: places, avoid: avoid });
+    store(RECENT_KEY, list.slice(0, 5));
+    renderRecent();
+  }
+
+  function updateUrl(places, avoid) {
+    const mid = places.slice(1, -1);
+    const query = "?from=" + places[0] + "&to=" + places[places.length - 1] +
+      (mid.length ? "&stops=" + mid.join(",") : "") + (avoid ? "&avoid=1" : "");
+    try { history.replaceState(null, "", query); } catch (err) { /* some file:// setups block this */ }
+  }
+
+  function restoreRoute(places, avoid) {
+    $("#from").val(places[0]);
+    $("#to").val(places[places.length - 1]);
+    $("#avoid-stairs").prop("checked", !!avoid);
+    $("#stops").empty();
+    places.slice(1, -1).forEach(function (id) {
+      $("#stops").append(
+        $("<div class='stop-row'></div>")
+          .append(makeBuildingSelect(id))
+          .append("<button type='button' class='ghost remove-stop' aria-label='Remove stop'>Remove</button>")
+      );
+    });
+    $("#add-stop").prop("disabled", $(".stop-select").length >= MAX_STOPS);
+    renderDetails(places[places.length - 1]);
+    showResult();
+  }
+
+  function loadFromUrl() {
+    const p = new URLSearchParams(window.location.search);
+    const from = p.get("from");
+    const to = p.get("to");
+    if (!from || !to || !BUILDINGS[from] || !BUILDINGS[to]) return;
+    const stops = (p.get("stops") || "").split(",").filter(function (s) { return BUILDINGS[s]; }).slice(0, MAX_STOPS);
+    restoreRoute([from].concat(stops, [to]), p.get("avoid") === "1");
+  }
+
+  function compareText(places) {
+    const normal = planRoute(places, false);
+    const stepFree = planRoute(places, true);
+    if (!normal) return "";
+    if (!stepFree) return "Step-free route: not available between these places.";
+    if (Math.round(normal.total) === Math.round(stepFree.total)) return "The shortest route is already step-free.";
+    return "Shortest: " + Math.round(normal.total) + " m. Step-free: " + Math.round(stepFree.total) + " m.";
+  }
+
+  function updateStatusDots() {
+    const hour = new Date().getHours();
+    $("circle.dot").each(function () {
+      const b = BUILDINGS[$(this).attr("data-dot")];
+      $(this).attr("class", "dot " + (isOpen(b, hour) ? "open" : "closed"));
+    });
+  }
+
+  function drawWalker(ids) {
+    $("#walker").remove();
+    const pts = ids.map(function (id) {
+      return BUILDINGS[id].position.x + " " + BUILDINGS[id].position.y;
+    });
+    const seconds = Math.max(4, ids.length * 2);
+    $("#map")[0].insertAdjacentHTML("beforeend",
+      '<circle id="walker" class="walker" r="8"><animateMotion dur="' + seconds +
+      's" repeatCount="indefinite" path="M' + pts.join(" L") + '"/></circle>');
+  }
+
   function isOpen(building, hour) {
     return hour >= building.hours.open && hour < building.hours.close;
   }
@@ -156,11 +274,13 @@ $(function () {
       svg += '<g class="node" data-id="' + id + '" tabindex="0" role="button" aria-label="Set ' +
              b.name + ' as destination">' +
              '<circle cx="' + b.position.x + '" cy="' + b.position.y + '" r="9"/>' +
+             '<circle class="dot" data-dot="' + id + '" cx="' + (b.position.x - 12) + '" cy="' + (b.position.y - 12) + '" r="4"/>' +
              '<text x="' + (b.position.x + 14) + '" y="' + (b.position.y + 5) + '">' + b.name + '</text>' +
              '</g>';
     });
 
     $("#map").html(svg);
+    updateStatusDots();
   }
 
   function renderTypeFilters() {
@@ -200,7 +320,8 @@ $(function () {
       const matchesText = b.name.toLowerCase().indexOf(query) !== -1 ||
                           b.type.toLowerCase().indexOf(query) !== -1;
       const matchesType = activeType === "all" || b.type === activeType;
-      if (!matchesText || !matchesType) return;
+      const matchesAccess = !$("#step-only").is(":checked") || b.accessibility.stepFree;
+      if (!matchesText || !matchesType || !matchesAccess) return;
 
       const open = isOpen(b, hour);
 
@@ -228,6 +349,9 @@ $(function () {
         .append($("<span class='pill'></span>").toggleClass("pill-open", open).text(open ? "Open now" : "Closed now"))
         .append($("<span></span>").text(" " + formatHours(b.hours)))
     );
+
+    $d.append($("<button type='button' class='ghost small fav-toggle'></button>").attr("data-id", id)
+      .text(isSaved(id) ? "★ Saved" : "☆ Save to favourites"));
 
     $d.append("<h3>Facilities</h3>");
     const $facilities = $("<ul class='bullets'></ul>");
@@ -310,7 +434,7 @@ $(function () {
 
     $result.append($("<h2></h2>").text(names.join(" to ")));
     $result.append($("<p class='summary'></p>").text(
-      Math.round(route.total) + " m, about " + minutes + " min walk at " + speed + " m/min"
+      Math.round(route.total) + " m, about " + minutes + " min walk at " + speed + " m/min. Arrive by " + arrivalTime(minutes)
     ));
 
     const $steps = $("<ol class='steps'></ol>");
@@ -321,6 +445,10 @@ $(function () {
       textLines.push(text);
     });
     $result.append($steps);
+    $result.append($("<p class='compare muted'></p>").text(compareText(places)));
+    saveRecent(places, avoidStairs);
+    updateUrl(places, avoidStairs);
+    drawWalker(route.ids);
 
     $result.append(
       $("<div class='actions'></div>")
@@ -374,6 +502,7 @@ $(function () {
 
   // Refresh open/closed status and lists every minute
   function tick() {
+    updateStatusDots();
     renderDirectory($("#search").val());
     applyTypeFilter();
     renderDetails($("#to").val());
@@ -447,10 +576,56 @@ $(function () {
     renderDirectory(this.value);
   });
 
+  $("#recent").on("click", ".recent-item", function () {
+    const r = load(RECENT_KEY, [])[$(this).attr("data-idx")];
+    if (r) restoreRoute(r.places, r.avoid);
+  });
+
+  $("#favs").on("click", ".fav-chip", function () {
+    selectBuilding($(this).attr("data-id"));
+  });
+
+  $("#details").on("click", ".fav-toggle", function () {
+    toggleFavourite($(this).attr("data-id"));
+  });
+
+  $("#step-only").on("change", function () {
+    renderDirectory($("#search").val());
+    applyTypeFilter();
+  });
+
+  $("#theme").on("click", function () {
+    const dark = $("body").toggleClass("dark").hasClass("dark");
+    $(this).text(dark ? "Light mode" : "Dark mode");
+    store("campusTheme", dark ? "dark" : "light");
+  });
+
+  $(document).on("keydown", function (e) {
+    const typing = $(e.target).is("input, select, textarea");
+    if (e.key === "/" && !typing) {
+      e.preventDefault();
+      $("#search").trigger("focus");
+    }
+    if (e.key === "Escape") {
+      clearRoute();
+      lastRouteText = "";
+      $("#result").html("<p class='muted'>Route cleared. Pick a start and destination to begin.</p>");
+      $("#search").val("");
+      renderDirectory("");
+    }
+  });
+
   /* ---------- Start ---------- */
 
   renderMap();
   renderTypeFilters();
+  renderFavourites();
+  renderRecent();
+  if (load("campusTheme", "light") === "dark") {
+    $("body").addClass("dark");
+    $("#theme").text("Light mode");
+  }
+  loadFromUrl();
   updateClock();
   setInterval(updateClock, 1000);
   tick();
